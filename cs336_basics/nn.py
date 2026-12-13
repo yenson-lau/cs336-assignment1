@@ -230,13 +230,13 @@ class MultiHeadSelfAttention(nn.Module):
         self.num_heads = num_heads
         self.rope = rope
 
-        # ... d_model -> ... (d_k num_heads)
+        # ... d_model -> ... (h d)
         assert d_model % num_heads == 0
         self.q_proj = Linear(d_model, d_model, device=device, dtype=dtype)
         self.v_proj = Linear(d_model, d_model, device=device, dtype=dtype)
         self.k_proj = Linear(d_model, d_model, device=device, dtype=dtype)
 
-        # mixture of heads ... (d_k num_heads) -> (d_model)
+        # mixture of heads ... (h d) -> (d_model)
         self.output_proj = Linear(d_model, d_model, device=device, dtype=dtype)
 
     def forward(
