@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import einops
 import torch
@@ -51,6 +52,9 @@ class Linear(nn.Module):
     def forward(self, x: Float[Tensor, " ... d_in"]) -> Float[Tensor, " ... d_out"]:
         return einops.einsum(x, self.weight, "... d_in, d_out d_in -> ... d_out")
 
+    if TYPE_CHECKING:
+        __call__ = forward
+
 
 class Embedding(nn.Module):
     """Token embedding lookup table.
@@ -74,6 +78,9 @@ class Embedding(nn.Module):
 
     def forward(self, token_ids: Int[Tensor, " ..."]) -> Float[Tensor, " ... d_model"]:
         return self.weight[token_ids]
+
+    if TYPE_CHECKING:
+        __call__ = forward
 
 
 class RMSNorm(nn.Module):
@@ -101,6 +108,9 @@ class RMSNorm(nn.Module):
         x = x.to(torch.float32)
         inv_rms = torch.rsqrt(einops.reduce(x**2, "... d -> ... 1", "mean") + self.eps)
         return (x * self.weight * inv_rms).to(dtype)
+
+    if TYPE_CHECKING:
+        __call__ = forward
 
 
 def silu(x: Float[Tensor, " ..."]) -> Float[Tensor, " ..."]:
@@ -133,6 +143,9 @@ class SwiGLU(nn.Module):
 
     def forward(self, x: Float[Tensor, " ... d_model"]) -> Float[Tensor, " ... d_model"]:
         return self.w2(silu(self.w1(x)) * self.w3(x))
+
+    if TYPE_CHECKING:
+        __call__ = forward
 
 
 def softmax(x: Float[Tensor, " ..."], dim: int) -> Float[Tensor, " ..."]:
@@ -179,7 +192,7 @@ class RotaryPositionalEmbedding(nn.Module):
     ) -> None:
         super().__init__()
 
-        assert d_k % 2 == 0, "RoPE is only defined for even d_k"
+        assert d_k % 2 == 0, f"RoPE is only defined for even d_k ({d_k})"
         positions = torch.arange(0, max_seq_len, device=device, dtype=torch.float32)
         ks: Tensor = torch.arange(0, d_k // 2, device=device, dtype=torch.float32)
         thetas = einops.einsum(positions, 1 / theta ** (2 * ks / d_k), "seq_len, ks -> seq_len ks")
@@ -208,6 +221,9 @@ class RotaryPositionalEmbedding(nn.Module):
 
         return x
 
+    if TYPE_CHECKING:
+        __call__ = forward
+
 
 class MultiHeadSelfAttention(nn.Module):
     """Causal multi-head self-attention with optional RoPE.
@@ -231,7 +247,7 @@ class MultiHeadSelfAttention(nn.Module):
         self.rope = rope
 
         # ... d_model -> ... (h d)
-        assert d_model % num_heads == 0
+        assert d_model % num_heads == 0, f"d_model ({d_model}) must be a multiple of num_heads ({num_heads})"
         self.q_proj = Linear(d_model, d_model, device=device, dtype=dtype)
         self.v_proj = Linear(d_model, d_model, device=device, dtype=dtype)
         self.k_proj = Linear(d_model, d_model, device=device, dtype=dtype)
@@ -260,3 +276,6 @@ class MultiHeadSelfAttention(nn.Module):
         As = scaled_dot_product_attention(Qs, Ks, Vs, mask)  # h ... seq_len d
 
         return self.output_proj(einops.rearrange(As, "h ... d -> ... (h d)"))
+
+    if TYPE_CHECKING:
+        __call__ = forward
